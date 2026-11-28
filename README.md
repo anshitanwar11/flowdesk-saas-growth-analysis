@@ -1,74 +1,138 @@
-# FlowDesk SaaS Growth Analysis (Streamlit app)
+# FlowDesk SaaS Growth Analysis
 
-An interactive app built from the FlowDesk analysis project: business overview, four dashboards,
-a trial-to-paid prediction page and the model page (logistic regression, 13 inputs).
+An interactive analytics app that turns FlowDesk's subscription, usage, marketing and support data into decisions on growth, retention and risk.
 
-## Run it in VS Code
+FlowDesk is a software company that sells team collaboration software on monthly or yearly subscriptions. A customer starts with a free trial, tries the product, and then chooses a paid plan. This project analyses that journey end to end and predicts which trials are most likely to become paying customers.
+
+## Business Problems
+
+| # | Problem | Objective |
+|---|---|---|
+| P1 | Trials do not become customers | Turn more trials into paying customers |
+| P2 | Marketing money is uneven | Spend marketing budget where it works best |
+| P3 | Customers cancel their plans | Keep customers for longer |
+| P4 | New users are slow to see value | Help new users reach value faster |
+| P5 | Support is slow on some issues | Make support faster, especially for bugs |
+| P6 | Revenue relies on a few customers | Grow revenue without relying on a few accounts |
+
+## Application Overview
+
+| Page | Description |
+|---|---|
+| **Home** | Entry page with navigation to every section and dashboard |
+| **Business Overview** | Company background, business problems, stakeholders, data model and monthly recurring revenue (MRR) trend |
+| **Insights** | Four interactive dashboards with slicers and page navigation |
+| **Predict** | Scores a free trial from 13 inputs and explains what pushes the result up or down |
+| **Model** | Model build, evaluation and diagnostics with an adjustable decision cutoff |
+
+### Dashboards
+
+| Dashboard | Focus | Slicers |
+|---|---|---|
+| **Executive Overview** | Trials, trial-to-paid rate, active revenue and churn by quarter, channel and plan | Region, Channel, Company Size, Signup Quarter |
+| **Acquisition and Marketing** | Marketing spend, cost per paying customer and the effect of sales assistance | Quarter, Channel, Region, Sales Assisted |
+| **Revenue and Retention** | Churn by plan and billing cycle, reasons for leaving and revenue concentration | Plan, Billing Cycle, Status, Start Quarter |
+| **Product Usage and Support** | Activation, setup completion, satisfaction, ticket fix times and churn by usage | Plan, User Role, Device Type, Ticket Category |
+
+## Predictive Model
+
+**Objective:** predict whether a free trial becomes a paying customer (`converted_to_paid`).
+
+**Algorithm:** logistic regression. It outputs a probability and supports a confusion matrix, precision, recall and ROC analysis.
+
+**Inputs (13):**
+
+| Group | Inputs |
+|---|---|
+| Account | Acquisition channel, company size, region, trial plan, sales-assisted |
+| Trial behaviour | Sessions per user, active days per user, feature breadth, integration connected, teammates invited, onboarding completion, users in account, creator activated in 7 days |
+
+**Method:** stratified 80/20 train/test split (3,920 / 980 accounts, `random_state=42`), numeric inputs standardised, categorical inputs one-hot encoded, five-fold cross-validation.
+
+**Results:**
+
+| Metric | Value |
+|---|---|
+| Accuracy, training | 74.6% |
+| Accuracy, 5-fold cross-validation | 74.3% |
+| Accuracy, test | 75.2% |
+| Precision | 74.2% |
+| Recall | 55.3% |
+| F1 score | 63.3% |
+| ROC-AUC | 0.80 |
+
+Confusion matrix on 980 unseen trials (50% cutoff):
+
+| | Predicted: will not pay | Predicted: will pay |
+|---|---|---|
+| **Actual: did not pay** | 527 | 73 |
+| **Actual: paid** | 170 | 210 |
+
+## Key Findings
+
+- 4,900 trials were started; 38.8% became paying customers.
+- Active monthly revenue is $779K, with a customer churn rate of 15.1%.
+- Marketing spend totals $1.33M, or $700 per paying customer.
+- Product usage is the strongest driver of conversion in the model.
+
+## Data
+
+Six clean tables are used: `ACCOUNTS`, `MARKETING_CAMPAIGNS`, `SUBSCRIPTIONS`, `SUPPORT_TICKETS`, `USER_ACTIVITY_30D` and `USERS`.
+
+| Table | Rows | Description |
+|---|---|---|
+| Accounts | 4,900 | Companies that started a free trial and whether they paid |
+| Marketing campaigns | 64 | Quarterly spend and results by channel |
+| Subscriptions | 2,315 | Paid plans with revenue, billing cycle and status |
+| Support tickets | 5,664 | Help requests with resolution time and satisfaction |
+| Users and user activity | 16,953 | People in each account and their 30-day product use |
+
+The app reads compact compressed files from `data/`. Dates in the company size field that Excel had converted are restored during data preparation.
+
+## Tech Stack
+
+Python, Streamlit, Pandas, NumPy, Plotly, scikit-learn
+
+## Project Structure
+
+```
+app.py                      Application entry point (routing, login, styling)
+requirements.txt            Python dependencies
+prepare_data.py             Rebuilds ./data from the source Excel files
+.streamlit/config.toml      Theme configuration
+assets/                     Favicon
+data/                       Compressed data files
+flowdesk/
+  data.py                   Data loading and dashboard calculations
+  model.py                  Logistic regression pipeline and metrics
+  charts.py                 Plotly chart definitions
+  components.py             KPI cards, headers and navigation
+  theme.py                  Colours and CSS
+  icons.py                  Inline SVG icons
+  pages/                    home, overview, insights, predict, model_page
+```
+
+## Getting Started
+
+**Requirements:** Python 3.10 or newer.
 
 ```bash
-# 1. open this folder in VS Code, then open a terminal (Ctrl + `)
 python -m venv .venv
-.venv\Scripts\activate          # Windows      (Mac/Linux: source .venv/bin/activate)
+.venv\Scripts\activate          # Windows (macOS / Linux: source .venv/bin/activate)
 pip install -r requirements.txt
-
-# 2. start the app
 streamlit run app.py
 ```
 
-The app opens at http://localhost:8501. Python 3.10 or newer is recommended.
+The app is served at `http://localhost:8501`.
 
-## Pages
+### Configuration
 
-| Page | What it shows |
-|---|---|
-| **Home** | FlowDesk logo, title, icon and buttons to every page and to each dashboard |
-| **Business Overview** | What FlowDesk does, the six business problems, teams, data tables, MRR trend |
-| **Insights** | Four dashboards with working slicers and Home / Previous / Next buttons: Executive Overview, Acquisition and Marketing, Revenue and Retention, Product Usage and Support |
-| **Predict** | The 13 inputs from the slides; shows the chance that a trial becomes a paying customer and what pushes it up or down |
-| **Model** | Target, why logistic regression, the 13 inputs, training code, accuracy (train / cross-validation / test), confusion matrix, precision / recall / F1, ROC curve, coefficients, model comparison, with a cutoff slider (50% = the slides) |
+Access is protected by a username and password stored outside the code. Copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and set your own values:
 
-## Folder structure
-
-```
-app.py                  entry point (page routing, CSS)
-requirements.txt
-prepare_data.py         optional: rebuilds ./data from the six Excel files
-.streamlit/config.toml  purple theme
-assets/favicon.png
-data/                   five small .csv.gz files (about 0.3 MB in total)
-flowdesk/
-  data.py               loading + every dashboard calculation
-  model.py              the logistic regression (same recipe as the slides)
-  charts.py             Plotly charts in the dashboard style
-  components.py         KPI cards, headers, navigation buttons
-  theme.py              colours and CSS
-  icons.py              inline SVG icons (no internet needed for icons)
-  pages/                home, overview, insights, predict, model_page
+```toml
+[auth]
+username = "anshi"
+password = "anshi@123"
 ```
 
-## Numbers you can check
-
-The calculations reproduce the dashboards and slides: 4,900 trials, 38.8% trial-to-paid, $779K active revenue,
-15.1% churn, $1.33M marketing spend, $700 per paying customer; model accuracy 74.6% (train),
-74.3% (5-fold cross-validation), 75.2% (test), confusion matrix 527 / 73 / 170 / 210, precision 74.2%,
-recall 55.3%, F1 63.3%, ROC-AUC 0.80.
-
-## Put it on GitHub and publish it
-
-1. Push this whole folder to a GitHub repository (it is small: no Excel files are needed).
-2. Go to https://share.streamlit.io, choose the repository, branch `main` and main file `app.py`.
-
-## Rebuild the data (only if the Excel files change)
-
-```bash
-pip install openpyxl
-python prepare_data.py path/to/folder_with_the_six_xlsx_files
-```
-
-This also repairs the `COMPANY_SIZE` column, which Excel had turned into dates (1 Oct = "1-10", Nov 1950 = "11-50").
-
-## Notes
-
-- Fonts (Lato, Caladea) load from Google Fonts. Offline, the app falls back to Cambria / Georgia / Arial.
-- Icons are Font Awesome Free (CC BY 4.0).
-- Quarters on the Executive Overview chart are in time order, and the session groups and revenue groups are in logical order.
+`secrets.toml` is excluded from version control.
